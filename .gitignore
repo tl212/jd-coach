@@ -1,0 +1,36 @@
+# byte-compiled
+__pycache__/
+*.py[cod]
+*$py.class
+
+# distributions
+build/
+dist/
+*.egg-info/
+*.egg
+
+# venvs
+.venv/
+venv/
+env/
+
+# tests / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# editors
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# local config
+.env
+.env.local
+profile.yml
