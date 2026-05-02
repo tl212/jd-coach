@@ -83,7 +83,7 @@ def analyze(
             "talking_points": scoring.talking_points,
             "flags": scoring.flags,
         }
-        console.print(json.dumps(output, indent=2))
+        print(json.dumps(output, indent=2))
         return
 
     # rich terminal report
