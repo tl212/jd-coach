@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import BaseModel, Field
+
+if TYPE_CHECKING:
+    from jd_coach.core.llm.base import LLMClient
 
 
 # ---------------------------------------------------------------------------
@@ -93,9 +96,14 @@ class ScoringOutput(BaseModel):
 class GraphState(BaseModel):
     """Typed state threaded through every node in the pipeline."""
 
+    model_config = {"arbitrary_types_allowed": True}
+
     # input
     raw_jd: str = ""
     profile: UserProfile = Field(default_factory=UserProfile)
+
+    # optional LLM client — when set, nodes use LLM-enhanced paths
+    llm: Any = Field(default=None, exclude=True)
 
     # populated by extracting node
     jd_fields: JDFields = Field(default_factory=JDFields)
