@@ -1,15 +1,15 @@
 """Extracting node — pull structured fields from the raw JD text.
 
-uses regex and heuristics to extract title, company, skills, yoe, location,
-remote flag, and comp range without requiring an LLM call. accuracy is
-intentionally best-effort; the LLM augmentation phase will improve precision.
+when an LLM client is available on the graph state, uses a structured
+chat call for high-accuracy extraction. falls back to regex and
+heuristics when no LLM is configured.
 """
 
 from __future__ import annotations
 
 import re
 
-from jd_coach.core.models import GraphState, JDFields
+from jd_coach.core.models import GraphState, JDFields, RoleType
 
 # ---------------------------------------------------------------------------
 # comp extraction
@@ -147,11 +147,38 @@ def _extract_title_company(text: str) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# node entry point
+# LLM-enhanced extraction
 # ---------------------------------------------------------------------------
 
-def run_extracting(state: GraphState) -> GraphState:
-    """Extracting node entry point — populates jd_fields from raw_jd."""
+_EXTRACT_PROMPT = """extract structured fields from the following job description.
+return every field you can find. leave fields as their default when the
+information is not present in the text.
+
+job description:
+---
+{raw_jd}
+---"""
+
+
+def _extract_with_llm(state: GraphState) -> GraphState:
+    """Use the LLM client to extract JDFields from the raw JD."""
+    prompt = _EXTRACT_PROMPT.format(raw_jd=state.raw_jd)
+    fields: JDFields = state.llm.structured_chat(prompt, JDFields)
+
+    # preserve role_type already set by routing node
+    if state.jd_fields.role_type != RoleType.OTHER:
+        fields = fields.model_copy(update={"role_type": state.jd_fields.role_type})
+
+    return state.model_copy(update={"jd_fields": fields})
+
+
+# ---------------------------------------------------------------------------
+# heuristic extraction (fallback)
+# ---------------------------------------------------------------------------
+
+
+def _extract_with_heuristics(state: GraphState) -> GraphState:
+    """Regex / keyword fallback when no LLM is available."""
     text = state.raw_jd
     title, company = _extract_title_company(text)
     required_skills, preferred_skills = _extract_skills(text)
@@ -173,3 +200,15 @@ def run_extracting(state: GraphState) -> GraphState:
         }
     )
     return state.model_copy(update={"jd_fields": updated_fields})
+
+
+# ---------------------------------------------------------------------------
+# node entry point
+# ---------------------------------------------------------------------------
+
+
+def run_extracting(state: GraphState) -> GraphState:
+    """Extracting node entry point — populates jd_fields from raw_jd."""
+    if state.llm is not None:
+        return _extract_with_llm(state)
+    return _extract_with_heuristics(state)

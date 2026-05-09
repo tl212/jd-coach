@@ -48,6 +48,11 @@ def analyze(
         "--profile",
         help="Path to a profile YAML file (defaults to ~/.config/jd-coach/profile.yml).",
     ),
+    provider: str = typer.Option(
+        "none",
+        "--provider",
+        help="LLM provider: openai, anthropic, auto, or none (heuristics only).",
+    ),
 ) -> None:
     """Analyze a job description against your profile."""
     # read raw JD text
@@ -65,9 +70,19 @@ def analyze(
     from pathlib import Path
     profile = load_profile(Path(profile_path) if profile_path else None)
 
+    # resolve LLM client (None means heuristic-only mode)
+    llm_client = None
+    if provider != "none":
+        try:
+            from jd_coach.core.llm import create_llm_client
+            llm_client = create_llm_client(provider if provider != "auto" else None)
+        except (RuntimeError, ValueError) as exc:
+            console.print(f"[red]error:[/red] {exc}")
+            raise typer.Exit(code=1) from exc
+
     # run the pipeline
     graph = build_graph()
-    initial_state = GraphState(raw_jd=raw_jd, profile=profile)
+    initial_state = GraphState(raw_jd=raw_jd, profile=profile, llm=llm_client)
     result: GraphState = GraphState.model_validate(graph.invoke(initial_state))
 
     scoring = result.scoring
